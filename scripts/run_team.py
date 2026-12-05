@@ -25,7 +25,7 @@ def main() -> int:
     if not task:
         print("Please provide a task.", file=sys.stderr)
         return 2
-    print("Starting four specialist agents in parallel using local Ollama...")
+    output_dir = ROOT / "agent-output"\n    output_dir.mkdir(exist_ok=True)\n    (output_dir / "TASK.txt").write_text(task + "\\n", encoding="utf-8")\n    print("Starting four specialist agents in parallel using local Ollama...")
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(run, role, task) for role in ROLES]
