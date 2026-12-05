@@ -29,7 +29,7 @@ def make_material(name, color):
     return material
 
 
-def add_object(item):
+def add_object(item, scene):
     kind = item["type"]
     location = item["location"]
     if kind == "cube":
@@ -54,10 +54,9 @@ def add_object(item):
     bevel.segments = 3
     obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
 
-    start = 1
-    end = bpy.context.scene.frame_end
+    start = scene.frame_start
+    end = scene.frame_end
     if item["motion"] == "spin":
-        obj.rotation_euler.z += 0
         obj.keyframe_insert(data_path="rotation_euler", frame=start)
         obj.rotation_euler.z += math.tau
         obj.keyframe_insert(data_path="rotation_euler", frame=end)
@@ -86,7 +85,12 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    engine_items = scene.render.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
+    scene.render.engine = (
+        "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    )
+    scene.name = spec["title"]
     scene.frame_start = 1
     scene.render.fps = spec["fps"]
     scene.frame_end = spec["duration_seconds"] * spec["fps"]
@@ -101,7 +105,7 @@ def main():
     scene.world.color = (0.025, 0.025, 0.025)
 
     for item in spec["objects"]:
-        add_object(item)
+        add_object(item, scene)
 
     bpy.ops.object.camera_add(location=(8, -11, 7))
     camera = bpy.context.object
@@ -125,7 +129,6 @@ def main():
     fill.data.size = 6
     point_camera(fill, (0, 0, 0))
 
-    # Linear interpolation keeps the animation smooth and predictable.
     for obj in scene.objects:
         animation = getattr(obj, "animation_data", None)
         if animation and animation.action:
