@@ -11,7 +11,6 @@ import json
 import math
 import os
 import pathlib
-import re
 import shutil
 import subprocess
 import sys
@@ -70,10 +69,10 @@ def validate_spec(spec):
         kind = obj.get("type", "cube")
         if not isinstance(name, str) or not name.strip() or len(name) > 40:
             raise ValueError(f"objects[{index}].name must be 1-40 characters")
-        if kind not in ALLOWED_TYPES:
+        if not isinstance(kind, str) or kind not in ALLOWED_TYPES:
             raise ValueError(f"objects[{index}].type must be one of {sorted(ALLOWED_TYPES)}")
         motion = obj.get("motion", "spin")
-        if motion not in ALLOWED_MOTION:
+        if not isinstance(motion, str) or motion not in ALLOWED_MOTION:
             raise ValueError(f"objects[{index}].motion must be one of {sorted(ALLOWED_MOTION)}")
         cleaned.append({
             "name": name.strip(),
@@ -168,14 +167,14 @@ def main():
         if args.prompt:
             model = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b").strip()
             endpoint = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-            spec = generate_spec(args.prompt, model, endpoint)
+            scene_spec = generate_spec(args.prompt, model, endpoint)
         else:
-            spec = validate_spec(json.loads(pathlib.Path(args.spec).read_text(encoding="utf-8")))
+            scene_spec = validate_spec(json.loads(pathlib.Path(args.spec).read_text(encoding="utf-8")))
 
         output_dir = pathlib.Path(args.output_dir).expanduser().resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
         spec_path = output_dir / "scene-spec.json"
-        spec_path.write_text(json.dumps(spec, indent=2), encoding="utf-8")
+        spec_path.write_text(json.dumps(scene_spec, indent=2), encoding="utf-8")
         command = [
             blender, "--background", "--factory-startup", "--python", str(WORKER),
             "--", "--spec", str(spec_path), "--output-dir", str(output_dir),
