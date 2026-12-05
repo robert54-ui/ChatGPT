@@ -1,0 +1,48 @@
+{
+  "title": "Futuristic Gaming PC",
+  "duration_seconds": 6,
+  "fps": 24,
+  "resolution": [1280, 720],
+  "objects": [
+    {
+      "name": "White PC Tower",
+      "type": "cube",
+      "location": [0, 0, 0.8],
+      "scale": [1.1, 0.45, 1.7],
+      "color": [0.82, 0.86, 0.9],
+      "motion": "float"
+    },
+    {
+      "name": "Glass Side Panel",
+      "type": "cube",
+      "location": [0.1, -0.47, 0.85],
+      "scale": [0.9, 0.025, 1.45],
+      "color": [0.12, 0.2, 0.3],
+      "motion": "none"
+    },
+    {
+      "name": "RGB Fan Ring",
+      "type": "torus",
+      "location": [0.1, -0.51, 1.15],
+      "scale": [0.42, 0.42, 0.08],
+      "color": [0.1, 0.55, 1.0],
+      "motion": "spin"
+    },
+    {
+      "name": "GPU",
+      "type": "cube",
+      "location": [0.05, -0.25, 0.25],
+      "scale": [0.78, 0.16, 0.13],
+      "color": [0.12, 0.14, 0.18],
+      "motion": "none"
+    },
+    {
+      "name": "CPU Cooler",
+      "type": "cylinder",
+      "location": [0.1, -0.22, 1.35],
+      "scale": [0.25, 0.25, 0.08],
+      "color": [0.2, 0.65, 1.0],
+      "motion": "spin"
+    }
+  ]
+}

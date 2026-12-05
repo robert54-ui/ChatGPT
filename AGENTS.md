@@ -23,6 +23,13 @@ The local workflow runs a Manager first, followed by five independent specialist
 - Do not collect serial numbers, usernames, installed application inventories, file contents, passwords, API keys, or network identifiers.
 - Hardware inventory is not a benchmark and does not prove a performance bottleneck.
 
+## Blender Creator security contract
+- Natural-language requests are converted to a declarative JSON scene specification.
+- Validate all scene fields, primitive types, transforms, colors, duration, frame rate and resolution before invoking Blender.
+- Never execute Python, shell commands, add-ons, or downloaded scripts produced by an LLM.
+- Blender runs only the repository-owned worker and writes project/render outputs to the selected output directory.
+- Blender rendering may consume substantial GPU/CPU resources; use bounded scene complexity and obtain user approval before adding external services or paid APIs.
+
 ## Permission boundaries
 - The workflow produces reports and suggestions only. It does not modify system settings, edit user projects, push code, deploy, or access external accounts.
 - Human review is required before applying generated code or taking external actions.
