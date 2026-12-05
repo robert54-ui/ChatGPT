@@ -1,62 +1,61 @@
-# Free Local AI Agent Team
+# Free Local AI Agent Team v2
 
-A five-part AI team that runs entirely on your own computer with Ollama and a local model. Four specialist agents work concurrently; a coordinator then uses the same local model to synthesize their results.
+A free, local multi-agent workflow powered by Ollama. A Manager creates assignments, then five specialist agents work independently (with configurable concurrency), and a coordinator combines their reports.
 
-## Agents
-- Researcher — gathers facts and separates evidence from assumptions.
-- Planner — breaks the task into work packages and acceptance criteria.
-- Builder — proposes a concrete implementation.
-- Reviewer — independently checks quality, security, and risks.
-- Coordinator — combines the four reports into a final answer.
+## Six roles
+- Manager — delegates work, sets acceptance criteria, and identifies dependencies.
+- Researcher — separates evidence from assumptions; does not invent sources.
+- Planner — creates a prioritized plan.
+- Builder — proposes practical code/configuration and safe steps.
+- Tester — creates test cases and checks.
+- Reviewer — independently audits correctness, security, and unsupported claims.
+- Coordinator — synthesizes all reports (the coordinator is the final synthesis step, not an additional agent).
 
-## Requirements (no paid API)
+## Requirements
 1. Install Ollama: https://ollama.com/download
-2. Download a model once, for example:
-   ```powershell
-   ollama pull qwen2.5:3b
-   ```
+2. Download a model once, for example: `ollama pull qwen2.5:3b`
 3. Install Python 3.10 or newer.
 4. Keep Ollama running.
-
-No OpenAI API key, paid API, subscription, or extra Python package is required. Downloading a model requires internet and disk space; inference uses your own computer and electricity.
+No paid API key or extra Python package is required. Model download needs internet and disk space; inference uses your PC and electricity.
 
 ## Run on Windows
 
-Open PowerShell in the folder where you cloned this repository and run:
+Open PowerShell in the repository folder:
 
 ```powershell
-python scripts/run_team.py "Research and plan a small website for my project"
+python scripts/run_team.py "Plan a small website for my project"
 ```
 
-All four specialist agents are launched concurrently against your local Ollama server. After they finish, the coordinator creates:
+For a real, read-only hardware snapshot on Windows:
 
+```powershell
+python scripts/run_team.py --pc-diagnostics "Analysiere meinen PC und gib Verbesserungsvorschläge"
 ```
-agent-output/TEAM-REPORT.md
+
+The optional diagnostics collect only Windows version/build, CPU model/core counts, total RAM, GPU names/adapter memory, and physical disk model/size/interface. They do not collect serial numbers, usernames, installed-app lists, files, passwords, or network identifiers. Review `agent-output/PC-DIAGNOSTICS.json` before sharing the report.
+
+Reports are saved in `agent-output/`, with the combined result at `agent-output/TEAM-REPORT.md`.
+
+## Performance controls
+The five specialists run concurrently with a default limit of three requests at once. If your PC slows down, reduce concurrency:
+
+```powershell
+python scripts/run_team.py --max-workers 1 "Your task"
 ```
 
-Individual reports are saved in `agent-output/` too.
-
-## Use another installed model
-
-The default model is `qwen2.5:3b`. To see your installed models:
+Use another installed model:
 
 ```powershell
 ollama list
-```
-
-To select another installed model:
-
-```powershell
 $env:OLLAMA_MODEL="your-model-name"
-python scripts/run_team.py "Your task here"
+python scripts/run_team.py "Your task"
 ```
 
-If your Ollama server uses a different local address, set `OLLAMA_URL` (default: `http://localhost:11434`).
+Set `OLLAMA_URL` if your local server uses a different address (default `http://localhost:11434`).
 
-## Cost, performance, and safety
-- No per-request API charge; the model runs locally.
-- Your computer must remain on and Ollama must be running.
-- Four concurrent requests can use significant RAM/VRAM. If your PC struggles, use a smaller model.
-- Local models can be less capable than larger hosted models.
-- The agents produce reports and suggestions; they do not automatically edit files, push commits, deploy, or access external accounts.
-- Never put passwords, API keys, or sensitive personal information in task prompts.
+## Limitations and safety
+- Local models can make mistakes. The Reviewer and Tester reduce risk but do not guarantee correctness.
+- The local Researcher has no automatic web access and must not invent citations.
+- Hardware diagnostics are an inventory snapshot, not a benchmark or full health/security audit.
+- Agents produce reports and proposed code only. They do not automatically change Windows settings, edit arbitrary projects, push commits, deploy, or access external accounts.
+- Review recommendations before applying them. Never put passwords, API keys, or sensitive personal information in prompts.
