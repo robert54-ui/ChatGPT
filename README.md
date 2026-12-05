@@ -1,36 +1,47 @@
-# Automated AI Agent Team
+# Free Local AI Agent Team
 
-Four specialist agents run as separate GitHub Actions jobs **in parallel**. A coordinator waits for them and combines their reports into one downloadable artifact.
+This repository contains four specialist agents that run **in parallel on your own computer** using Ollama and a local open model. The coordinator combines their reports. No OpenAI API key, paid API, subscription, or cloud AI service is needed.
 
-| Agent | Responsibility |
-|---|---|
-| Researcher | Facts, sources, assumptions, open questions |
-| Planner | Work breakdown, dependencies, acceptance criteria |
-| Builder | Concrete implementation proposal |
-| Reviewer | Independent quality, security, and risk review |
-| Coordinator | Combines all specialist reports |
+## Team
+- Researcher — gathers facts and separates evidence from assumptions.
+- Planner — breaks the task into work packages and acceptance criteria.
+- Builder — proposes a concrete implementation.
+- Reviewer — independently checks quality, security, and risks.
+- Coordinator — combines the four reports.
 
-## One-time setup
+## One-time setup (Windows)
 
-1. Open **Settings → Secrets and variables → Actions**.
-2. Add an Actions secret named `OPENAI_API_KEY` with an API key from an account authorized to use the OpenAI API.
-3. Optionally add an Actions variable named `OPENAI_MODEL`. The default is `gpt-4.1-mini`.
-4. Keep Actions permissions restricted. This workflow only needs read access to repository contents.
+1. Install Ollama from https://ollama.com/download.
+2. Open PowerShell and download a model:
+   ```powershell
+   ollama pull qwen2.5:3b
+   ```
+3. Make sure Ollama is running.
+4. Install Python 3.10 or newer if it is not already installed.
 
-OpenAI API usage may incur charges. The API key and billing account should be managed by an authorized adult/account owner. Never commit API keys or place them in workflow inputs.
+The default model is `qwen2.5:3b`. You can choose another model already installed in Ollama by setting `OLLAMA_MODEL`. Models use disk space and computer memory. Four simultaneous requests may be slower on modest hardware.
 
-## Run the team
+## Start the team
 
-1. Open the **Actions** tab.
-2. Select **AI Agent Team** and click **Run workflow**.
-3. Enter the task and start the workflow.
-4. Wait for the four specialist jobs and coordinator job.
-5. Download `ai-agent-team-report` under the run's **Artifacts**.
+Open PowerShell in this repository folder and run:
 
-## Safety and limitations
+```powershell
+python scripts/run_team.py "Research and plan a small website for my project"
+```
 
-- Manually triggered; it does not run continuously in the background.
-- Agents produce reports and proposals only. They do not edit files, push commits, open PRs, deploy, or take external actions.
-- Review generated output; AI results may be incomplete or incorrect.
-- Do not submit passwords, API keys, personal data, or confidential material.
-- Uses GitHub-hosted runners and the OpenAI API; availability and usage limits apply.
+Four independent specialist requests are sent concurrently to the local Ollama server. When they finish, the combined report is saved at `agent-output/TEAM-REPORT.md`.
+
+## Cost and limits
+
+- Ollama and the open model download are free to use; there is no per-request API charge.
+- Your computer, electricity, internet connection for the initial download, and disk space are still required.
+- Local models can be less capable than larger paid cloud models.
+- This is not a background cloud service: the computer must be on and Ollama running.
+- The agents generate reports only. They do not automatically commit code, deploy, or modify external services.
+- Do not give agents passwords, API keys, or sensitive personal information.
+
+## Troubleshooting
+
+- If the server is unavailable, open Ollama and try again.
+- If the model is missing, run `ollama pull qwen2.5:3b`.
+- To use a different local model: PowerShell `$env:OLLAMA_MODEL="model-name"`, then run the team command again.
