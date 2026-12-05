@@ -11,18 +11,25 @@ $ErrorActionPreference = 'Stop'
 $os = Get-CimInstance Win32_OperatingSystem
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $ram = (Get-CimInstance Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum).Sum
+$ramGb = $null
+if ($ram) { $ramGb = [math]::Round($ram / 1GB, 1) }
+
 $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
-  [pscustomobject]@{ Name = $_.Name; AdapterRAM_GB = if ($_.AdapterRAM) { [math]::Round($_.AdapterRAM / 1GB, 2) } else { $null } }
+  $memoryGb = $null
+  if ($_.AdapterRAM) { $memoryGb = [math]::Round($_.AdapterRAM / 1GB, 2) }
+  [pscustomobject]@{ Name = $_.Name; AdapterRAM_GB = $memoryGb }
 })
 $disks = @(Get-CimInstance Win32_DiskDrive | ForEach-Object {
-  [pscustomobject]@{ Model = $_.Model; Size_GB = if ($_.Size) { [math]::Round($_.Size / 1GB, 1) } else { $null }; Interface = $_.InterfaceType }
+  $sizeGb = $null
+  if ($_.Size) { $sizeGb = [math]::Round($_.Size / 1GB, 1) }
+  [pscustomobject]@{ Model = $_.Model; Size_GB = $sizeGb; Interface = $_.InterfaceType }
 })
 [pscustomobject]@{
   OS = "$($os.Caption) (build $($os.BuildNumber))"
   CPU = $cpu.Name
   CPU_Cores = $cpu.NumberOfCores
   CPU_LogicalProcessors = $cpu.NumberOfLogicalProcessors
-  RAM_GB = if ($ram) { [math]::Round($ram / 1GB, 1) } else { $null }
+  RAM_GB = $ramGb
   GPUs = $gpus
   PhysicalDisks = $disks
 } | ConvertTo-Json -Depth 5 -Compress
