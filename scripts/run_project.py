@@ -26,8 +26,10 @@ def main():
     if not args.cloud:
         env["AGENT_LOCAL_ONLY"] = "1"
     def run(script, *arguments):
-        subprocess.run([sys.executable, str(ROOT / "scripts" / script), *arguments],
-                       cwd=ROOT, env=env, check=True)
+        result = subprocess.run([sys.executable, str(ROOT / "scripts" / script), *arguments],
+                                cwd=ROOT, env=env)
+        if result.returncode:
+            raise SystemExit(f"{script} failed (exit {result.returncode}). See output above.")
     print("Stage 1: Agent team planning and review", flush=True)
     run("run_team.py", "--max-workers", str(args.max_workers), task)
     context = []
