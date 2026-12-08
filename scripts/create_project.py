@@ -1,11 +1,42 @@
 """Generate reviewable Python project drafts locally, without executing them."""
 import argparse
+import ast
 import json
 import pathlib
 import tempfile
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+def review_files(files):
+    main = ast.parse(files["main.py"])
+    tests = ast.parse(files["test_main.py"])
+    functions = {n.name for n in main.body if isinstance(n, ast.FunctionDef)}
+    if not functions:
+        raise ValueError("main.py must define importable functions")
+    for node in main.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef)):
+            continue
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'" and not node.orelse:
+            continue
+        raise ValueError("Keep executable statements inside functions or the __main__ guard")
+    imported = set()
+    for node in ast.walk(tests):
+        if isinstance(node, ast.ImportFrom) and node.module == "main" and node.level == 0:
+            for alias in node.names:
+                if alias.name not in functions:
+                    raise ValueError("Test imports missing or unsupported function: " + alias.name)
+                imported.add(alias.asname or alias.name)
+    if not imported:
+        raise ValueError("Tests must explicitly import functions from main")
+    called = {n.func.id for n in ast.walk(tests)
+              if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    if not imported <= called:
+        raise ValueError("Tests must call every imported project function")
+    if not any(isinstance(n, ast.Assert) for n in ast.walk(tests)):
+        raise ValueError("Tests must include assertions")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -15,7 +46,11 @@ def main():
     prompt = ("Generate a small Python project for the task. Return only JSON with a files object "
               "mapping simple filenames to text. Include main.py, test_main.py and README.md. "
               "No shell commands, installation, network access or destructive operations. "
-              "Use standard library only. Task: " + task)
+              "Use standard library only. Define importable functions in main.py. "
+              "Put interactive code inside a function called under the __main__ guard. "
+              "At module level allow only imports, function definitions, docstrings and the main guard. "
+              "Tests must explicitly import existing functions from main, call each and include assertions. "
+              "Never use wildcard imports. Task: " + task)
     payload = {"model": "qwen2.5-coder:7b", "stream": False, "format": "json",
                "messages": [{"role": "user", "content": prompt}],
                "options": {"temperature": 0.1, "num_predict": 4096}}
@@ -36,6 +71,8 @@ def main():
                     raise ValueError("Invalid file content")
                 if name.endswith(".py"):
                     compile(content, name, "exec")
+            review_files(files)
+            print("Static interface review passed.")
             break
         except (SyntaxError, ValueError, KeyError, TypeError) as exc:
             print(f"Validation failed: {exc}")
@@ -54,7 +91,7 @@ def main():
         with (project / name).open("x", encoding="utf-8") as handle:
             handle.write(content)
     print("Draft created:", project)
-    print("Python syntax checked. No generated code was executed. Review before running.")
+    print("Python syntax and limited static interface checks passed. No generated code was executed. Review before running.")
 
 if __name__ == "__main__":
     main()
