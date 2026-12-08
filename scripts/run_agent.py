@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Run one specialist against a local Ollama server; no paid API is used."""
+"""Run a specialist using Ollama or explicitly approved cloud models."""
 from __future__ import annotations
 
 import json
+import time
+import tempfile
+import hashlib
+from contextlib import contextmanager
+from email.utils import parsedate_to_datetime
 import os
 import pathlib
 import sys
@@ -11,6 +16,95 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ROLES = {"manager", "researcher", "planner", "builder", "tester", "reviewer"}
+
+STATE = pathlib.Path(tempfile.gettempdir()) / ("agent-team-" + hashlib.sha256(str(ROOT).encode()).hexdigest()[:16])
+STATE.mkdir(exist_ok=True)
+
+@contextmanager
+def resource_lock(name):
+    with (STATE / (name + ".lock")).open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0, 2)
+            if handle.tell() == 0:
+                handle.write(b"0")
+                handle.flush()
+            while True:
+                handle.seek(0)
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.25)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+def cooldown_seconds(exc):
+    default = 120 if exc.code == 429 else 60
+    raw = exc.headers.get("Retry-After") if exc.headers else None
+    if raw:
+        try:
+            return max(default, float(raw))
+        except ValueError:
+            try:
+                return max(default, parsedate_to_datetime(raw).timestamp() - time.time())
+            except (ValueError, TypeError, OverflowError):
+                pass
+    return default
+
+def cloud_answer(role, payload):
+    key = os.environ.get("FREELLMAPI_API_KEY", "").strip()
+    models = list(dict.fromkeys(m.strip() for m in os.environ.get(
+        "FREELLMAPI_FREE_MODELS", os.environ.get("FREELLMAPI_FREE_MODEL", "")
+    ).split(",") if m.strip()))
+    if not key or not models or os.environ.get("AGENT_LOCAL_ONLY"):
+        return ""
+    # Only explicitly user-approved models; never discover paid alternatives.
+    with resource_lock("cloud"):
+        for model in models:
+            stamp = STATE / ("cooldown-" + hashlib.sha256(model.encode()).hexdigest())
+            try:
+                if float(stamp.read_text()) > time.time():
+                    print(f"{role}: {model} cooling down; skipping.")
+                    continue
+            except (OSError, ValueError):
+                pass
+            req = urllib.request.Request(
+                "http://127.0.0.1:31415/v1/chat/completions",
+                data=json.dumps({"model": model, "messages": payload["messages"],
+                                 "stream": False, "max_tokens": 4096}).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+                method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=120) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                answer = data["choices"][0]["message"]["content"]
+                if not isinstance(answer, str) or not answer.strip():
+                    raise ValueError("Empty cloud response")
+                # Conservative spacing for shared free quotas.
+                stamp.write_text(str(time.time() + 30))
+                print(f"{role}: FreeLLMAPI ({model})")
+                return answer
+            except urllib.error.HTTPError as exc:
+                print(f"{role}: {model} HTTP {exc.code}")
+                stamp.write_text(str(time.time() + cooldown_seconds(exc)))
+                if exc.code in (401, 403, 429):
+                    # A quota may be shared across models; do not hammer alternatives.
+                    break
+            except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+                print(f"{role}: {model} failed ({type(exc).__name__})")
+                stamp.write_text(str(time.time() + 60))
+    print(f"{role}: Cloud unavailable; falling back to Ollama.")
+    return ""
 
 
 def main() -> int:
@@ -50,35 +144,15 @@ def main() -> int:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    answer = ""
-    cloud_model = os.environ.get("FREELLMAPI_FREE_MODEL", "").strip()
-    cloud_key = os.environ.get("FREELLMAPI_API_KEY", "").strip()
-    if cloud_model and cloud_key and role in {"manager", "researcher", "planner"} and not os.environ.get("AGENT_LOCAL_ONLY"):
-        cloud_payload = {"model": cloud_model, "messages": payload["messages"], "stream": False, "max_tokens": 4096}
-        cloud_request = urllib.request.Request(
-            "http://127.0.0.1:31415/v1/chat/completions",
-            data=json.dumps(cloud_payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + cloud_key},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(cloud_request, timeout=120) as response:
-                cloud_data = json.loads(response.read().decode("utf-8"))
-            answer = cloud_data["choices"][0]["message"]["content"]
-            if not isinstance(answer, str) or not answer.strip():
-                raise ValueError("Empty cloud response")
-            print(f"{role}: FreeLLMAPI")
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-            answer = ""
-            detail = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
-            print(f"{role}: FreeLLMAPI failed ({detail}); falling back to Ollama.")
+    answer = cloud_answer(role, payload) if role in {"manager", "researcher", "planner"} else ""
     try:
         if answer:
             data = {"message": {"content": answer}}
         else:
             print(f"{role}: Ollama")
-            with urllib.request.urlopen(request, timeout=900) as response:
-                data = json.loads(response.read().decode("utf-8"))
+            with resource_lock("ollama"):
+                with urllib.request.urlopen(request, timeout=900) as response:
+                    data = json.loads(response.read().decode("utf-8"))
         answer = data.get("message", {}).get("content", "")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError("Empty model response")
