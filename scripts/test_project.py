@@ -38,7 +38,7 @@ def main():
             (folder / name).write_bytes(data)
         try:
             result = subprocess.run(
-                [sys.executable, "-E", "-s", "-B", "test_main.py"],
+                [sys.executable, "-E", "-s", "-B", "-X", "utf8", "test_main.py"],
                 cwd=folder, stdin=subprocess.DEVNULL,
                 capture_output=True, encoding="utf-8", errors="replace",
                 timeout=args.timeout)
