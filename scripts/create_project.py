@@ -36,7 +36,13 @@ def review_files(files):
               if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     if not imported <= called:
         raise ValueError("Tests must call every imported project function")
-    if not any(isinstance(n, ast.Assert) for n in ast.walk(tests)):
+    assertion_methods = {"assertEqual", "assertNotEqual", "assertTrue", "assertFalse",
+                         "assertRaises", "assertRaisesRegex", "assertAlmostEqual",
+                         "assertIs", "assertIsNone", "assertIn", "assertGreater",
+                         "assertLess", "assertIsInstance"}
+    if not any(isinstance(n, ast.Assert) or
+               (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr in assertion_methods) for n in ast.walk(tests)):
         raise ValueError("Tests must include assertions")
 
 def main():
@@ -71,7 +77,7 @@ def main():
         if name == "main.py":
             prompt = base + "\nReturn only raw Python source for main.py. Define importable functions. Put interactive code inside a function called under the __main__ guard. At module level allow only imports, function definitions, docstrings and the main guard."
         elif name == "test_main.py":
-            prompt = base + "\nReturn only raw Python source for test_main.py. Explicitly import existing functions from main, call each and include assertions. No wildcard imports. Here is main.py:\n" + files["main.py"]
+            prompt = base + "\nReturn only raw Python source for test_main.py. Explicitly import existing functions from main, call each and include assertions. No wildcard imports. Use plain assert statements or unittest assertions. Ensure running python test_main.py actually executes the tests via a main guard. Here is main.py:\n" + files["main.py"]
         else:
             prompt = "Write only a short Markdown README explaining usage and tests for this code:\n" + files["main.py"] + "\nTests:\n" + files["test_main.py"]
         feedback = ""
