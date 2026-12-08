@@ -20,7 +20,7 @@ def main() -> int:
     role = sys.argv[1]
     task = os.environ.get("AGENT_TASK", "").strip()
     context = os.environ.get("AGENT_CONTEXT", "").strip()
-    model = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b").strip()
+    model = os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:7b").strip()
     endpoint = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
     if not task:
         print("AGENT_TASK is required.", file=sys.stderr)
@@ -50,9 +50,34 @@ def main() -> int:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
+    answer = ""
+    cloud_model = os.environ.get("FREELLMAPI_FREE_MODEL", "").strip()
+    cloud_key = os.environ.get("FREELLMAPI_API_KEY", "").strip()
+    if cloud_model and cloud_key and role in {"manager", "researcher", "planner"} and not os.environ.get("AGENT_LOCAL_ONLY"):
+        cloud_payload = {"model": cloud_model, "messages": payload["messages"], "stream": False}
+        cloud_request = urllib.request.Request(
+            "http://127.0.0.1:31415/v1/chat/completions",
+            data=json.dumps(cloud_payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + cloud_key},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(cloud_request, timeout=120) as response:
+                cloud_data = json.loads(response.read().decode("utf-8"))
+            answer = cloud_data["choices"][0]["message"]["content"]
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Empty cloud response")
+            print(f"{role}: FreeLLMAPI")
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            answer = ""
+            print(f"{role}: FreeLLMAPI unavailable; falling back to Ollama.")
     try:
-        with urllib.request.urlopen(request, timeout=900) as response:
-            data = json.loads(response.read().decode("utf-8"))
+        if answer:
+            data = {"message": {"content": answer}}
+        else:
+            print(f"{role}: Ollama")
+            with urllib.request.urlopen(request, timeout=900) as response:
+                data = json.loads(response.read().decode("utf-8"))
         answer = data.get("message", {}).get("content", "")
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError("Empty model response")
