@@ -17,6 +17,7 @@ def main():
     args = parser.parse_args()
     env = os.environ.copy()
     env["OLLAMA_MODEL"] = "qwen2.5-coder:7b"
+    env["OLLAMA_BUILD_MODEL"] = "qwen2.5-coder:14b"
     env["OLLAMA_REVIEW_MODEL"] = "qwen2.5-coder:14b"
     workspace = ROOT / "workspace"
     if workspace.resolve() != workspace:
