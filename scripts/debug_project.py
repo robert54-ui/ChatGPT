@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project")
     parser.add_argument("issue", nargs="+")
+    parser.add_argument("--file", choices=("main.py", "test_main.py"), help="Revise only the selected source file")
     args = parser.parse_args()
     workspace = ROOT / "workspace"
     project = workspace / args.project
@@ -39,7 +40,7 @@ def main():
         print(f"Debugger attempt {attempt}/3", flush=True)
         files = dict(original)
         try:
-            for name in ("main.py", "test_main.py"):
+            for name in ((args.file,) if args.file else ("main.py", "test_main.py")):
                 prompt = base + "\nReturn only raw Python source for " + name
                 if name == "test_main.py":
                     prompt += "\nPreserve existing assertions and add regression tests. Explicitly import functions from main. Revised main.py:\n" + files["main.py"]
