@@ -12,6 +12,7 @@ def main():
     parser.add_argument("task", nargs="+")
     parser.add_argument("--cloud", action="store_true", help="Allow configured cloud routing")
     parser.add_argument("--memory", type=Path, help="Explicit local project notes file")
+    parser.add_argument("--max-workers", type=int, choices=range(1, 6), default=3)
     args = parser.parse_args()
     task = " ".join(args.task)
     if args.memory:
@@ -28,7 +29,7 @@ def main():
         subprocess.run([sys.executable, str(ROOT / "scripts" / script), *arguments],
                        cwd=ROOT, env=env, check=True)
     print("Stage 1: Agent team planning and review", flush=True)
-    run("run_team.py", "--max-workers", "1", task)
+    run("run_team.py", "--max-workers", str(args.max_workers), task)
     context = []
     for role in ("manager", "researcher", "planner", "builder", "tester", "reviewer"):
         path = ROOT / "agent-output" / (role + ".md")
