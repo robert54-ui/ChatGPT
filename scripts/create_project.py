@@ -2,6 +2,7 @@
 import argparse
 import ast
 import json
+import os
 import pathlib
 import tempfile
 import urllib.request
@@ -51,12 +52,16 @@ def main():
               "At module level allow only imports, function definitions, docstrings and the main guard. "
               "Tests must explicitly import existing functions from main, call each and include assertions. "
               "Never use wildcard imports. Task: " + task)
-    payload = {"model": "qwen2.5-coder:7b", "stream": False, "format": "json",
+    payload = {"model": os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:7b"), "stream": False,
+               "format": {"type": "object", "properties": {"files": {"type": "object",
+                   "properties": {name: {"type": "string"} for name in ("main.py", "test_main.py", "README.md")},
+                   "required": ["main.py", "test_main.py", "README.md"], "additionalProperties": False}},
+                   "required": ["files"], "additionalProperties": False},
                "messages": [{"role": "user", "content": prompt}],
-               "options": {"temperature": 0.1, "num_predict": 4096}}
+               "options": {"temperature": 0.1, "num_ctx": 8192, "num_predict": 4096}}
     allowed = {"main.py", "test_main.py", "README.md"}
-    for attempt in range(1, 4):
-        print(f"Generating project (attempt {attempt}/3)...", flush=True)
+    for attempt in range(1, 5):
+        print(f"Generating project (attempt {attempt}/4)...", flush=True)
         req = urllib.request.Request("http://localhost:11434/api/chat",
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST")
@@ -76,8 +81,8 @@ def main():
             break
         except (SyntaxError, ValueError, KeyError, TypeError) as exc:
             print(f"Validation failed: {exc}")
-            if attempt == 3:
-                raise SystemExit("No valid project generated after three attempts. No files written.")
+            if attempt == 4:
+                raise SystemExit("No valid project generated after four attempts. No files written.")
             payload["messages"] = [{"role": "user", "content": prompt +
                 "\nPrevious attempt failed validation: " + str(exc)[:500] +
                 "\nGenerate all three files again. Use short single-line print statements, "
